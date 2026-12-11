@@ -6,6 +6,7 @@ import { readFile, readdir } from "node:fs/promises"
 import { MongoMemoryServer } from "mongodb-memory-server"
 import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
+import { ObjectId } from "mongodb"
 
 test("API real contra MongoDB temporal independiente", { timeout: 240000 }, async (t) => {
     const mongo = await MongoMemoryServer.create()
@@ -202,13 +203,12 @@ test("API real contra MongoDB temporal independiente", { timeout: 240000 }, asyn
                 .findOne({ [titulo]: recurso === "peliculas" ? "Cambio parcial" : "Ficha editada" })
             assert.equal(almacenada.eliminado, true)
         }
-        await db
-            .collection("Clientes")
-            .insertOne({
-                nombre: "Cliente anterior sin flag",
-                foto: "/img/cliente.svg",
-                descripcion: "Legado",
-            })
+        await db.collection("Clientes").insertOne({
+            nombre: "Cliente anterior sin flag",
+            foto: "/img/cliente.svg",
+            descripcion: "Legado",
+            propietarioId: new ObjectId(usuario._id),
+        })
         assert.ok(
             (await call("/api/clientes")).data.some(
                 (p) => p.nombre === "Cliente anterior sin flag",
@@ -217,16 +217,12 @@ test("API real contra MongoDB temporal independiente", { timeout: 240000 }, asyn
     })
 
     await t.test(
-        "Multer: archivo real, edición sin archivo, límite y limpieza de escrituras fallidas",
+        "Multer: imágenes persistentes, edición sin archivo, límite y escrituras atómicas",
         async () => {
             const bytes = await readFile(new URL("../../public/img/inception.jpg", import.meta.url))
             const carpeta = new URL("../../public/img/", import.meta.url)
             const antes = (await readdir(carpeta)).sort()
             const nuevas = []
-            t.after(async () => {
-                const { borrarSubida } = await import("../../services/archivo.service.js")
-                for (const ruta of nuevas) await borrarSubida(ruta)
-            })
             function multipart(datos, archivo = bytes, type = "image/jpeg") {
                 const form = new FormData()
                 for (const [campo, valor] of Object.entries(datos)) form.append(campo, valor)
@@ -263,7 +259,13 @@ test("API real contra MongoDB temporal independiente", { timeout: 240000 }, asyn
                 assert.equal(alta.status, 201)
                 nuevas.push(alta.data[campo])
                 assert.match(alta.data[campo], /^\/img\/subida-/)
+                assert.equal(alta.data._archivoImagen, undefined)
                 assert.equal((await fetch(`${base}${alta.data[campo]}`)).status, 200)
+                const almacenada = await db
+                    .collection(recurso === "peliculas" ? "Peliculas" : "Clientes")
+                    .findOne({ _id: new ObjectId(alta.data._id) })
+                assert.equal(almacenada._archivoImagen.contenido.length(), bytes.length)
+                assert.deepEqual((await readdir(carpeta)).sort(), antes)
                 const path = `/api/${recurso}/${alta.data._id}`
                 const editada = await call(path, { method: "PUT", body: sinImagen })
                 assert.equal(editada.data[campo], alta.data[campo])
@@ -292,7 +294,18 @@ test("API real contra MongoDB temporal independiente", { timeout: 240000 }, asyn
             })
             assert.equal(fallida.status, 500)
             assert.deepEqual((await readdir(carpeta)).sort(), antesFallo)
+            assert.equal(
+                await db.collection("Peliculas").countDocuments({ titulo: "Falla controlada" }),
+                0,
+            )
             await db.command({ collMod: "Peliculas", validator: {} })
+            await cerrarDB()
+            await conectarDB()
+            for (const ruta of nuevas) {
+                const respuesta = await fetch(`${base}${ruta}`)
+                assert.equal(respuesta.status, 200)
+                assert.deepEqual(Buffer.from(await respuesta.arrayBuffer()), bytes)
+            }
         },
     )
 
@@ -303,6 +316,26 @@ test("API real contra MongoDB temporal independiente", { timeout: 240000 }, asyn
                 .collection("Peliculas")
                 .findOne({ titulo: peliculas[0].titulo })
             const cliente = await db.collection("Clientes").findOne({ nombre: "Alex Demo" })
+            assert.equal(
+                (await call(`/api/peliculas/${pelicula._id}`, { method: "DELETE" })).status,
+                403,
+            )
+            assert.equal(
+                (await call(`/api/clientes/${cliente._id}`, { method: "DELETE" })).status,
+                403,
+            )
+            await db
+                .collection("Peliculas")
+                .updateOne(
+                    { _id: pelicula._id },
+                    { $set: { propietarioId: new ObjectId(usuario._id) } },
+                )
+            await db
+                .collection("Clientes")
+                .updateOne(
+                    { _id: cliente._id },
+                    { $set: { propietarioId: new ObjectId(usuario._id) } },
+                )
             await call(`/api/peliculas/${pelicula._id}`, {
                 method: "PATCH",
                 body: { titulo: "Título inicial editado" },
@@ -329,8 +362,129 @@ test("API real contra MongoDB temporal independiente", { timeout: 240000 }, asyn
             )
             assert.equal((await call(`/api/peliculas/${pelicula._id}`)).status, 404)
             assert.equal((await call(`/api/clientes/${cliente._id}`)).status, 404)
-            assert.equal((await call("/peliculas/nueva")).status, 404)
-            assert.equal((await call("/clientes/nuevo")).status, 404)
+            assert.equal((await call("/api/ruta-inexistente")).status, 404)
         },
     )
+
+    await t.test(
+        "dos usuarios: propietario derivado del JWT y cambios ajenos rechazados",
+        async () => {
+            const registroB = await call("/api/usuarios", {
+                method: "POST",
+                body: {
+                    ...cuenta,
+                    name: "Segunda cuenta",
+                    email: "otra@example.com",
+                },
+            })
+            assert.equal(registroB.status, 201)
+            const loginB = await call("/api/usuarios/login", {
+                method: "POST",
+                body: {
+                    email: "otra@example.com",
+                    password: cuenta.password,
+                },
+            })
+            const otroToken = loginB.data.token
+            const imagenBytes = await readFile(
+                new URL("../../public/img/inception.jpg", import.meta.url),
+            )
+            for (const [recurso, datos] of [
+                ["peliculas", { ...peliculas[1], titulo: "Ficha privada de autor A" }],
+                [
+                    "clientes",
+                    {
+                        nombre: "Cliente de autor A",
+                        foto: "/img/cliente.svg",
+                        descripcion: "Ficha de A",
+                    },
+                ],
+            ]) {
+                const uri = `/api/${recurso}`
+                for (const campo of ["propietarioId", "usuarioId", "eliminado", "_archivoImagen"]) {
+                    assert.equal(
+                        (
+                            await call(uri, {
+                                method: "POST",
+                                body: { ...datos, [campo]: registroB.data._id },
+                            })
+                        ).status,
+                        400,
+                    )
+                }
+                const creada = await call(uri, { method: "POST", body: datos })
+                assert.equal(creada.status, 201)
+                assert.equal(creada.data.propietarioId, usuario._id)
+                const path = `${uri}/${creada.data._id}`
+                for (const metodo of [
+                    "PUT",
+                    "DELETE",
+                    ...(recurso === "peliculas" ? ["PATCH"] : []),
+                ]) {
+                    const respuesta = await call(path, {
+                        method: metodo,
+                        auth: otroToken,
+                        ...(metodo === "DELETE" ? {} : { body: datos }),
+                    })
+                    assert.equal(respuesta.status, 403)
+                }
+                const form = new FormData()
+                for (const [campo, valor] of Object.entries(datos))
+                    if (!["imagen", "foto"].includes(campo)) form.append(campo, valor)
+                form.append(
+                    "archivoImagen",
+                    new Blob([imagenBytes], { type: "image/jpeg" }),
+                    "imagen.jpg",
+                )
+                assert.equal(
+                    (await call(path, { method: "PUT", body: form, auth: otroToken })).status,
+                    403,
+                )
+                assert.equal((await call(path)).data.propietarioId, usuario._id)
+                const mias = await call(recurso === "peliculas" ? `${uri}/mias` : uri, {
+                    auth: otroToken,
+                })
+                assert.equal(
+                    mias.data.some((ficha) => ficha._id === creada.data._id),
+                    false,
+                )
+                if (recurso === "clientes")
+                    assert.equal((await call(path, { auth: otroToken })).status, 403)
+                const editada = await call(path, {
+                    method: "PUT",
+                    body: { ...datos, descripcion: "Editada por su autor" },
+                })
+                assert.equal(editada.status, 200)
+                assert.equal(editada.data.propietarioId, usuario._id)
+                assert.equal((await call(path, { method: "DELETE" })).status, 204)
+            }
+            const huerfana = await db
+                .collection("Peliculas")
+                .insertOne({ ...peliculas[2], titulo: "Ficha anterior sin autor" })
+            assert.equal(
+                (await call(`/api/peliculas/${huerfana.insertedId}`, { method: "DELETE" })).status,
+                403,
+            )
+            assert.equal(
+                (
+                    await call(`/api/peliculas/${huerfana.insertedId}`, {
+                        method: "PUT",
+                        body: peliculas[2],
+                        auth: otroToken,
+                    })
+                ).status,
+                403,
+            )
+        },
+    )
+
+    await t.test("salud y rutas inexistentes conservan sus respuestas JSON", async () => {
+        assert.equal((await call("/api/health")).data.status, "ok")
+        const desconocida = await fetch(`${base}/api/no-existe`, {
+            headers: { Accept: "text/html" },
+        })
+        assert.equal(desconocida.status, 404)
+        assert.match(desconocida.headers.get("content-type"), /application\/json/)
+        assert.equal((await fetch(`${base}/img/no-existe.jpg`)).status, 404)
+    })
 })

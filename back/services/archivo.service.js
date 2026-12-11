@@ -1,6 +1,7 @@
-import { access, writeFile, unlink } from "node:fs/promises"
+import { access } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
 import { errorHTTP, parsear } from "./validacion.js"
+import { db } from "./db.js"
 
 const directorio = new URL("../public/img/", import.meta.url)
 export const limiteImagen = 5 * 1024 * 1024
@@ -23,6 +24,7 @@ export function extensionImagen(archivo) {
 
 export async function comprobarImagen(ruta) {
     if (!ruta?.startsWith("/img/")) return
+    if (await buscarImagen(ruta)) return
     try {
         await access(new URL(ruta.slice(5), directorio))
     } catch {
@@ -42,15 +44,25 @@ export async function prepararImagen(datos, archivo, campo, schema, imagenAnteri
         ficha[campo] = imagenAnterior
     }
     const validados = parsear(schema, ficha)
-    if (rutaNueva) {
-        await writeFile(new URL(rutaNueva.slice(5), directorio), archivo.buffer, { flag: "wx" })
-    } else {
-        await comprobarImagen(validados[campo])
-    }
-    return { datos: validados, rutaNueva }
+    if (!rutaNueva) await comprobarImagen(validados[campo])
+    const tipos = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" }
+    const archivoNuevo = rutaNueva
+        ? {
+              ruta: rutaNueva,
+              contenido: archivo.buffer,
+              tipo: tipos[rutaNueva.split(".").at(-1)],
+          }
+        : null
+    return { datos: validados, archivoNuevo }
 }
 
-export async function borrarSubida(ruta) {
-    if (!/^\/img\/subida-[a-f0-9-]+\.(jpg|png|webp)$/.test(ruta || "")) return
-    await unlink(new URL(ruta.slice(5), directorio)).catch(() => {})
+export async function buscarImagen(ruta) {
+    if (!/^\/img\/subida-[a-f0-9-]+\.(jpg|png|webp)$/.test(ruta || "")) return null
+    for (const nombre of ["Peliculas", "Clientes"]) {
+        const ficha = await db
+            .collection(nombre)
+            .findOne({ "_archivoImagen.ruta": ruta }, { projection: { _archivoImagen: 1 } })
+        if (ficha?._archivoImagen) return ficha._archivoImagen
+    }
+    return null
 }
