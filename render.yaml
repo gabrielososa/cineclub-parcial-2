@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: cineclub-final
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && corepack prepare pnpm@12.4.2 --activate && node scripts/build.mjs
+    startCommand: node back/scripts/start-production.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.21.0
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: MONGO_DB
+        value: cineclub_final
+      - key: JWT_SECRET
+        generateValue: true
+      - key: VITE_API_URL
+        value: /api

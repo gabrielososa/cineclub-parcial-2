@@ -1,77 +1,100 @@
-# CineClub
+# CineClub · Examen final
 
-Proyecto del segundo parcial de Aplicaciones Híbridas. CineClub permite consultar un catálogo de películas, buscar por título, género y año, ver fichas y tráileres, y gestionar películas y clientes mediante una sesión de usuario.
-
-El backend es una API REST con Node.js, Express y el driver nativo de MongoDB. El frontend utiliza React, Vite, React Router, Context, React Hook Form y Zod. Las colecciones son `Peliculas`, `Clientes` y `Usuarios`. Los clientes son fichas del catálogo, independientes de los usuarios que inician sesión.
+CineClub es una aplicación de películas y clientes desarrollada con Node.js, Express, el driver nativo de MongoDB y React. Incluye catálogo público, registro, login y un BackOffice donde cada usuario administra las fichas que creó.
 
 ## Requisitos y versiones
 
-- Node.js 24 LTS y pnpm 12.4.2. Se verificó con Node 24.21.0.
-- MongoDB local o una instancia propia accesible. Las pruebas se realizaron con MongoDB 7.0.24.
-- Dos terminales para ejecutar backend y frontend.
+- Node.js 24 LTS. Versión verificada: 24.21.0.
+- pnpm 12.4.2.
+- MongoDB local o MongoDB Atlas. Las pruebas usan MongoDB 7.0.24 temporal.
 
-Versiones verificadas: Express 5.3.0, driver MongoDB 7.9.1, Multer 2.5.0, bcrypt 6.0.0, jsonwebtoken 9.0.3, React 19.3.1, React Router 7.18.7, Vite 7.3.8, React Hook Form 7.92.0 y Zod 4.6.7. Los archivos `pnpm-lock.yaml` fijan las versiones resueltas.
+Dependencias verificadas: Express 5.3.0, MongoDB driver 7.9.1, bcrypt 6.0.0, jsonwebtoken 9.0.3, Multer 2.5.0, React 19.3.1, React Router 7.18.7, React Hook Form 7.92.0, Zod 4.6.7 y Vite 7.3.8. Los lockfiles de cada carpeta conservan las versiones resueltas.
 
 ## Estructura
 
 ```text
 back/
-  main.js                 conexión y arranque del servidor
-  app.js                  configuración de Express y errores
-  api/routes/             rutas y cadenas de middlewares
+  main.js                 conexión y arranque
+  app.js                  Express, API, imágenes y frontend compilado
+  api/routes/             URIs y cadenas de middlewares
   api/controllers/        solicitudes y respuestas HTTP
-  services/               MongoDB, usuarios y archivos
-  middlewares/            autenticación, validación y carga de imágenes
-  schemas/                esquemas Zod
-  data/                   películas iniciales y géneros
-  public/img/             pósters y fotos
-  scripts/                seed y entorno temporal de prueba
+  services/               MongoDB, usuarios, propiedad y archivos
+  middlewares/            JWT, propiedad, validación y Multer
+  schemas/                validación con Zod
+  data/                   15 películas iniciales y géneros
+  public/img/             imágenes originales
+  scripts/                seed, arranque de producción y prueba temporal
   tests/                  pruebas unitarias y de integración
 front/
   src/main.jsx            router y proveedor de sesión
-  src/components/         componentes reutilizables y rutas protegidas
-  src/pages/              páginas del catálogo, CRUD y autenticación
+  src/pages/              páginas públicas y administración
+  src/components/         componentes de catálogo, formularios y BackOffice
+  src/hooks/              carga, búsqueda, autenticación, imágenes y guardado
   src/context/            sesión
-  src/services/           consumo centralizado de la API
+  src/services/           consumo HTTP centralizado
   src/schemas/            validación de formularios
-  tests/                  pruebas de navegador
+  tests/                  recorridos de navegador
+scripts/build.mjs         instalación y build para el hosting
+render.yaml               despliegue de un servicio gratuito
 ```
+
+## Correcciones incorporadas
+
+El formulario de fichas se divide entre la página `Ficha`, los componentes `FormularioFicha`, `CamposPelicula` y `SelectorImagen`, y los hooks `useCargarFicha`, `useImagenFicha` y `useGuardarFicha`. El catálogo y la autenticación también separan sus controles y lógica en componentes y hooks.
+
+Al crear una película o un cliente, el backend toma `propietarioId` del usuario autenticado por JWT. No acepta ese campo desde el body. Antes de editar o eliminar verifica que la ficha pertenezca a esa cuenta; la actualización en MongoDB vuelve a incluir al propietario en el filtro. Otra cuenta recibe 403 y no modifica el documento.
+
+Las fichas del seed y los documentos anteriores sin propietario no se asignan automáticamente a ninguna cuenta. Las películas de ese grupo permanecen públicas y de consulta; ningún usuario común puede apropiárselas editando una URL. Para probar el CRUD se crean fichas con una cuenta registrada.
+
+## Parte pública y administración
+
+- `/` y `/peliculas`: catálogo público con búsqueda y filtros combinables.
+- `/peliculas/:id`: detalle público y enlace al tráiler.
+- `/registro` y `/login`: acceso de usuarios.
+- `/admin`: resumen del BackOffice, protegido.
+- `/admin/peliculas`: películas creadas por la cuenta actual.
+- `/admin/clientes`: clientes creados por la cuenta actual.
+- `/admin/peliculas/nueva` y `/admin/clientes/nuevo`: altas.
+- `/admin/peliculas/:id` y `/admin/clientes/:id`: detalles propios.
+- `/:tipo/:id/editar` y `/:tipo/:id/eliminar`, dentro de `/admin`: edición y baja con confirmación.
+- `/logout`: cierre de sesión.
+
+Las rutas protegidas de React controlan la navegación. La autorización real se aplica en Express. Los enlaces antiguos del parcial redirigen a sus equivalentes de administración.
 
 ## Variables de entorno
 
-Cada carpeta incluye `.env.example`. Copiarlo como `.env` y completar los valores antes de iniciar la aplicación. Los `.env` reales se entregan aparte por el canal privado de la cátedra; no deben subirse a un repositorio público.
+Cada carpeta incluye `.env.example`. Copiarlo como `.env` y completar los valores. Los `.env` reales se entregan aparte y no se suben a GitHub.
 
-| Carpeta | Variable | Configuración |
+| Carpeta | Variable | Uso |
 | --- | --- | --- |
-| back | `MONGO_URI` | URI propia. Local: `mongodb://127.0.0.1:27017`. |
-| back | `MONGO_DB` | Nombre de la base. Si se omite, se usa `AH20232CP1`. La configuración local de entrega usa `cineclub_entrega`. |
-| back | `PORT` | Puerto del backend. Predeterminado: `3333`. |
-| back | `FRONTEND_ORIGIN` | Origen permitido por CORS: `http://localhost:5173`. |
-| back | `JWT_SECRET` | Secreto propio de al menos 32 caracteres, exclusivo del backend. |
-| front | `VITE_API_URL` | URL de la API: `http://localhost:3333/api`. |
+| back | `MONGO_URI` | URI local o conexión propia de Atlas. |
+| back | `MONGO_DB` | Usar `cineclub_final` para separar la base del parcial. Si se omite, se conserva el valor compatible `AH20232CP1`. |
+| back | `JWT_SECRET` | Secreto propio de al menos 32 caracteres. |
+| back | `PORT` | Puerto local 3333. El hosting asigna su propio puerto. |
+| back | `FRONTEND_ORIGIN` | Origen permitido en desarrollo: `http://localhost:5173`. En Render se utiliza automáticamente `RENDER_EXTERNAL_URL` si se omite esta variable. |
+| front | `VITE_API_URL` | Desarrollo: `http://localhost:3333/api`. Producción en el mismo servidor: `/api`. |
 
-Si se reciben los `.env` privados junto a la entrega, colocar el de `back/` en `back/.env` y el de `front/` en `front/.env`. Esa configuración requiere MongoDB iniciado en el puerto 27017. Si se usa otro servidor, ajustar `MONGO_URI` y `MONGO_DB`.
-
-Para generar un secreto nuevo:
+Para generar un secreto:
 
 ```powershell
 node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
 ```
 
-Guardar el resultado únicamente en `back/.env`. Ninguna variable `VITE_` debe contener secretos. Reiniciar los procesos después de cambiar sus variables.
+Guardar el resultado únicamente en el `.env` del backend. Reiniciar ambos procesos después de cambiar variables.
 
-## Instalación y ejecución
+## Ejecución local
 
-Abrir dos terminales desde la carpeta del proyecto. Si PowerShell bloquea los scripts de pnpm, usar `pnpm.cmd` en lugar de `pnpm`.
+Desde la carpeta del proyecto, abrir dos terminales. Si PowerShell bloquea scripts, reemplazar `pnpm` por `pnpm.cmd`.
 
 Primera terminal:
 
 ```powershell
 cd back
 pnpm install
+Copy-Item .env.example .env
 ```
 
-Colocar o completar `back/.env`, iniciar MongoDB y ejecutar:
+Completar `.env` con una base propia disponible y un secreto nuevo. Luego:
 
 ```powershell
 pnpm run seed
@@ -83,97 +106,88 @@ Segunda terminal:
 ```powershell
 cd front
 pnpm install
-```
-
-Colocar o completar `front/.env` y ejecutar:
-
-```powershell
+Copy-Item .env.example .env
 pnpm run dev
 ```
 
-Para crear los `.env` a partir de las plantillas, ejecutar `Copy-Item .env.example .env` dentro de cada carpeta y luego editarlos. No sobrescribir archivos ya configurados.
+No volver a copiar las plantillas sobre archivos ya configurados. La interfaz está en `http://localhost:5173`; la API en `http://localhost:3333/api/peliculas`. Mantener ambos procesos activos. Ctrl+C los detiene.
 
-- Interfaz: http://localhost:5173.
-- API de películas: http://localhost:3333/api/peliculas.
-- Imágenes: http://localhost:3333/img/inception.jpg.
-- Backend sin watch: `pnpm start` desde `back/`.
-- Compilación del frontend: `pnpm run build` desde `front/`.
+Para una prueba temporal sin configurar MongoDB, ejecutar `node scripts/dev-test.js` desde `back/`, y luego iniciar Vite desde `front/`. Ese modo no lee `.env`, carga el seed y descarta los datos al cerrar el backend. El arranque normal usa la base configurada y conserva sus datos.
 
-Para reproducir exactamente las dependencias del lockfile, usar `pnpm install --frozen-lockfile` en ambas carpetas. Los archivos `pnpm-workspace.yaml` habilitan los scripts de instalación necesarios de bcrypt y esbuild.
+## Seed e imágenes
 
-Abrir la interfaz con `localhost`. Si se utiliza `127.0.0.1` u otro origen, ajustar también `FRONTEND_ORIGIN`. Mantener ambas terminales abiertas mientras se usa la aplicación. Para detenerlas, presionar Ctrl+C.
+`pnpm run seed` carga 15 películas, cinco géneros y dos fichas iniciales de Clientes. No crea usuarios ni contraseñas predeterminadas. Es repetible: utiliza IDs estables y `$setOnInsert`, conserva documentos existentes y no reactiva bajas. No ejecuta `drop` ni reemplazos masivos.
 
-## Datos iniciales
+Las imágenes originales se sirven desde `back/public/img/`. Las imágenes nuevas se reciben mediante Multer, se validan y se almacenan como datos binarios dentro de la ficha de MongoDB. Se guardan en la misma escritura que la ficha; si falla la operación, no queda un archivo separado huérfano. Esto permite conservarlas después de reiniciar o redesplegar un hosting con disco temporal.
 
-El seed carga 15 películas, cinco géneros y dos fichas de Clientes: Alex Demo y Valen Demo. No crea cuentas de acceso; los usuarios se registran desde la interfaz.
+Cada archivo admite hasta 5 MB, por debajo del límite de documento de MongoDB. Las respuestas JSON excluyen el contenido binario. Las imágenes se solicitan por `/img/subida-<UUID>.jpg|png|webp`.
 
-El seed utiliza `$setOnInsert`, reconoce registros existentes y no los reemplaza. Los registros que crea tienen IDs estables para conservar sus ediciones y bajas al repetir la carga. No ejecuta `drop` ni reemplazos masivos. Las bajas son lógicas y se excluyen de los listados y detalles. Los documentos antiguos sin `eliminado` siguen siendo visibles.
+## API
 
-Películas mantiene `titulo`, `descripcion`, `genero`, `anio`, `director`, `enlace`, `imagen` y `_id`. Clientes utiliza `nombre`, `foto`, `descripcion` y `_id`. Se conservan los 15 registros, pósters y enlaces del catálogo inicial.
-
-## API y permisos
-
-| Método | URI | Permiso |
+| Método | Ruta | Acceso |
 | --- | --- | --- |
-| GET | `/api/peliculas` | Público. Admite `titulo`, `genero` y `anio` combinables. |
+| GET | `/api/health` | Público; comprobación del servicio. |
+| GET | `/api/peliculas` | Público; filtros `titulo`, `genero`, `anio`. |
+| GET | `/api/peliculas/mias` | JWT; solo películas propias. |
 | GET | `/api/peliculas/:id` | Público. |
-| POST | `/api/peliculas` | JWT. |
-| PUT | `/api/peliculas/:id` | JWT. |
-| PATCH | `/api/peliculas/:id` | JWT; actualización parcial. |
-| DELETE | `/api/peliculas/:id` | JWT; baja lógica. |
-| GET | `/api/clientes` | JWT. |
-| GET | `/api/clientes/:id` | JWT. |
-| POST | `/api/clientes` | JWT. |
-| PUT | `/api/clientes/:id` | JWT. |
-| DELETE | `/api/clientes/:id` | JWT; baja lógica. |
+| POST | `/api/peliculas` | JWT; propietario tomado del token. |
+| PUT/PATCH | `/api/peliculas/:id` | JWT y propietario. |
+| DELETE | `/api/peliculas/:id` | JWT y propietario; baja lógica. |
+| GET | `/api/clientes` | JWT; solo clientes propios. |
+| GET | `/api/clientes/:id` | JWT y propietario. |
+| POST | `/api/clientes` | JWT; propietario tomado del token. |
+| PUT/DELETE | `/api/clientes/:id` | JWT y propietario. |
 | POST | `/api/usuarios` | Público; registro. |
-| POST | `/api/usuarios/login` | Público; inicio de sesión. |
+| POST | `/api/usuarios/login` | Público; login. |
 
-Las solicitudes protegidas requieren `Authorization: Bearer <token>`. Todos los usuarios registrados tienen los mismos permisos.
+Registro: `name`, `username`, `email`, `password`, `passwordConfirm`. Login: `email`, `password`. Las contraseñas se guardan con bcrypt y nunca se devuelven. El email se normaliza y tiene índice único. El JWT usa HS256, incluye el ID y vence a las dos horas.
 
-El registro recibe `name`, `username`, `email`, `password` y `passwordConfirm`. El login recibe `email` y `password`, y devuelve `_id`, `name`, `username`, `email` y `token`. Las respuestas nunca incluyen la contraseña ni su hash.
+La sesión se mantiene en Context y `cineclub.session.v2` de localStorage. Un 401 de una llamada protegida limpia esa sesión y lleva al login. El cierre de sesión elimina únicamente la clave de CineClub.
 
-Los listados devuelven arrays; el detalle, alta y edición devuelven objetos JSON. Estados: 200 para lectura y edición, 201 para alta, 204 para baja, 400 para datos inválidos, 401 para credenciales o sesión inválidas, 404 para recursos inexistentes, 409 para email duplicado y 413 para exceso de tamaño. Los errores incluyen `message` y, cuando corresponde, `errors` con mensajes por campo.
+Películas utiliza `titulo`, `descripcion`, `genero`, `anio`, `director`, `enlace` e `imagen`; Clientes utiliza `nombre`, `foto` y `descripcion`. Zod rechaza campos adicionales como `_id`, `eliminado`, `propietarioId`, privilegios y contenido binario enviado por JSON.
 
-## Validación, imágenes y sesión
+Para imágenes por URL, enviar JSON con `imagen` o `foto`. Se admite HTTP/HTTPS sin credenciales o rutas `/img/...` existentes. Para archivo local, enviar FormData con los demás campos y un único `archivoImagen`, sin enviar a la vez el campo URL. Se aceptan JPG, PNG y WebP con MIME y firma válidos. En edición se conserva la imagen si se omite una nueva.
 
-Los formularios y la API validan con Zod. Se rechazan campos adicionales como `_id`, `eliminado` o privilegios enviados en el cuerpo. Los IDs deben tener 24 caracteres hexadecimales. El año debe ser un entero entre 1888 y el año actual más cinco. Los géneros son `accion`, `comedia`, `drama`, `terror` y `animacion`.
+Estados: 200 lectura/edición, 201 alta, 204 baja, 400 validación, 401 sesión inválida, 403 ficha ajena, 404 recurso inexistente, 409 email duplicado y 413 tamaño excedido. Los errores incluyen `message` y, cuando corresponde, `errors` por campo.
 
-Para referir una imagen existente, enviar JSON con `imagen` o `foto`. Se admiten URLs HTTP/HTTPS sin credenciales y rutas `/img/archivo.ext`; se comprueba la existencia de imágenes locales. Las URLs externas se validan sintácticamente.
+## Despliegue gratuito en Render y Atlas
 
-Para subir una imagen, enviar `FormData` con los campos y un único archivo llamado `archivoImagen`, sin enviar a la vez el campo URL. Se acepta JPG, PNG o WebP de hasta 5 MB. Se verifican MIME y firma y se genera un nombre nuevo. La ficha se valida antes de guardar el archivo. En edición, omitir la imagen conserva la anterior. Si falla una escritura, se elimina únicamente el archivo nuevo de esa operación.
+El proyecto incluye `render.yaml` para un único Web Service gratuito. Express sirve la API, las imágenes y el build de React bajo la misma URL. Las rutas de React funcionan al refrescar directamente una página privada.
 
-Las contraseñas se guardan con bcrypt. El registro exige ocho caracteres mínimos, mayúscula, minúscula, número, un símbolo de `@#!~%/()=` y un máximo de 72 bytes UTF-8. El email se normaliza y tiene índice único.
+1. Subir el contenido actualizado de este proyecto a la raíz de un repositorio de GitHub, incluyendo `render.yaml`, `scripts/`, `back/`, `front/` y este README. Conservar `.gitignore` y los dos `.env.example`; excluir `.env`, dependencias instaladas y salidas de pruebas.
+2. En una cuenta propia de Atlas, disponer de una base `cineclub_final` y de un usuario de base con acceso de lectura/escritura a esa base. No usar la base original del parcial para verificar cambios.
+3. En Render, crear un Blueprint desde el repositorio actualizado y seleccionar el plan `free` indicado por el archivo.
+4. Completar `MONGO_URI` en el formulario privado de Render. El resto está definido en el Blueprint: base `cineclub_final`, secreto JWT generado y `VITE_API_URL=/api`.
+5. En Atlas, autorizar en Network Access las IP de salida del servicio de Render. Esas direcciones se consultan en el panel del servicio.
+6. Esperar el despliegue. El arranque carga el seed de forma repetible antes de escuchar. Abrir la URL `https://<nombre-del-servicio>.onrender.com` devuelta por Render.
+7. Registrar una cuenta y comprobar catálogo, administración, carga de imagen y permisos entre dos cuentas. Entregar la URL real del servicio, además del repositorio.
 
-Los JWT usan HS256 y vencen a las dos horas. Express verifica firma y vencimiento. React mantiene la sesión en Context y en la clave `cineclub.session.v2` de localStorage. Un 401 de una solicitud protegida elimina la sesión y lleva al login. Cerrar sesión borra únicamente la clave de CineClub.
+Render ejecuta `corepack enable && corepack prepare pnpm@12.4.2 --activate && node scripts/build.mjs` para construir, y `node back/scripts/start-production.js` para iniciar. La comprobación de salud usa `/api/health`. El primer acceso tras un periodo de inactividad puede tardar mientras se inicia el servicio gratuito.
 
-## Recorrido y pruebas
+La existencia de `render.yaml` prepara el despliegue; la publicación solo queda completada cuando Render devuelve una URL accesible y la conexión con Atlas funciona.
 
-1. Ejecutar el seed dos veces y comprobar que siguen apareciendo 15 películas.
-2. Combinar drama, 1994 y título `suenos`; debe aparecer Sueños de libertad.
-3. Entrar a Clientes sin sesión; debe redirigir al login.
-4. Registrar una cuenta, probar una contraseña incorrecta e iniciar sesión correctamente.
-5. Crear una película con imagen local, ver su detalle, editar sin cambiar la imagen y refrescar una página protegida.
-6. Cancelar una eliminación y luego confirmar la baja de la ficha de prueba.
-7. Repetir alta, listado, detalle, edición y baja con Clientes.
-8. Cerrar sesión y comprobar que volver a Clientes lleva al login.
+Referencias: [Web Services de Render](https://render.com/docs/web-services), [plan gratuito](https://render.com/docs/free), [Blueprints](https://render.com/docs/blueprint-spec), [conexiones de Atlas](https://www.mongodb.com/docs/atlas/troubleshoot-connection/).
 
-Backend, desde `back/`:
+## Pruebas y recorrido de defensa
+
+Desde `back/`:
 
 ```powershell
 pnpm test
 pnpm run test:integration
 ```
 
-La integración usa MongoDB real temporal, una base independiente y un secreto aleatorio; no lee `.env`. La primera ejecución descarga MongoDB 7.0.24 y requiere Internet; después utiliza la caché.
-
-Frontend, desde `front/`, con las dependencias de ambas carpetas instaladas:
+Desde `front/`, con las dependencias de ambas carpetas instaladas:
 
 ```powershell
 pnpm run build
 pnpm run test:e2e
 ```
 
-Los recorridos E2E usan los puertos 3334 y 5174 y otra base temporal. En Windows usan Microsoft Edge; en Linux/macOS instalar Chromium con `pnpm exec playwright install chromium`. Se verificaron siete pruebas unitarias, siete de integración contando el caso contenedor y dos recorridos de navegador. El build se completó correctamente.
+`pnpm run test:e2e` compila automáticamente con `VITE_API_URL=/api` antes de iniciar las pruebas. Así también verifica el build servido por Express, además del frontend de desarrollo.
 
-Para una demostración temporal sin instalar MongoDB como servicio, ejecutar `node scripts/dev-test.js` desde `back/` y levantar Vite desde `front/`. Ese modo carga los datos iniciales automáticamente, no lee `.env` y descarta cambios y cuentas al cerrar el backend. Para conservar los datos, usar el arranque normal con la configuración propia de MongoDB.
+La integración y los recorridos E2E crean bases temporales independientes y no leen los `.env` reales. La primera ejecución requiere descargar MongoDB 7.0.24. Las pruebas de navegador usan los puertos 3334 y 5174; en Windows requieren Edge y, en otros sistemas, Chromium de Playwright.
+
+Se verifican registro, duplicados, contraseñas con hash, login correcto/incorrecto, tokens inválidos/expirados, los 15 pósters, filtros, seed repetible, CRUD de ambas entidades, imágenes persistentes, rechazo de cambios entre dos usuarios y acceso directo a rutas privadas. También se prueba el frontend compilado servido por Express bajo la misma URL.
+
+Para defender las correcciones: crear una ficha con la cuenta A; entrar con B y comprobar que no figura en su administración, que el detalle público no ofrece editar/eliminar y que un PUT/DELETE directo con el token de B responde 403. Volver a A y realizar la edición y baja.
