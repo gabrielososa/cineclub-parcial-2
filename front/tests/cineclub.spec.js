@@ -65,7 +65,7 @@ test("registro, login, CRUD de ambas entidades, sesión y errores", async ({ pag
     await expect(page.getByText("Email o contraseña incorrectos.")).toBeVisible()
     await page.getByLabel("Contraseña", { exact: true }).fill(password)
     await page.getByRole("button", { name: "Ingresar", exact: true }).click()
-    await expect(page).toHaveURL("http://localhost:5174/")
+    await expect(page).toHaveURL("http://localhost:5174/admin")
     await page.evaluate(() => localStorage.setItem("ajuste-ajeno", "conservar"))
 
     for (const tipo of ["peliculas", "clientes"]) {
@@ -90,7 +90,7 @@ test("registro, login, CRUD de ambas entidades, sesión y errores", async ({ pag
         await page.getByLabel("Archivo de mi dispositivo").check()
         await page.getByLabel("Imagen JPG, PNG o WebP").setInputFiles(poster)
         await page.getByRole("button", { name: "Guardar ficha" }).click()
-        await expect(page).toHaveURL(new RegExp(`/${tipo}/[a-f0-9]{24}$`))
+        await expect(page).toHaveURL(new RegExp(`/admin/${tipo}/[a-f0-9]{24}$`))
         const detalle = page.url()
         await expect(page.getByText("La ficha se creó correctamente.")).toBeVisible()
         const imagen = await page.locator(".poster-detalle").getAttribute("src")
@@ -104,11 +104,8 @@ test("registro, login, CRUD de ambas entidades, sesión y errores", async ({ pag
         await expect(page).toHaveURL(detalle)
         await expect(page.getByRole("heading", { name: `Ficha ${tipo} editada` })).toBeVisible()
         await expect(page.locator(".poster-detalle")).toHaveAttribute("src", imagen)
-        await page.goto(pelicula ? "/" : "/clientes")
-        await page
-            .getByRole("heading", { name: `Ficha ${tipo} editada` })
-            .getByRole("link")
-            .click()
+        await page.goto(`/admin/${tipo}`)
+        await page.getByRole("link", { name: `Ficha ${tipo} editada`, exact: true }).click()
         await page.getByRole("link", { name: `Eliminar ${label}`, exact: true }).click()
         await page.getByRole("link", { name: "Cancelar", exact: true }).click()
         await expect(page).toHaveURL(detalle)
@@ -138,7 +135,7 @@ test("registro, login, CRUD de ambas entidades, sesión y errores", async ({ pag
     await page.getByLabel("Email", { exact: true }).fill(email)
     await page.getByLabel("Contraseña", { exact: true }).fill(password)
     await page.getByRole("button", { name: "Ingresar", exact: true }).click()
-    await expect(page).toHaveURL("http://localhost:5174/")
+    await expect(page).toHaveURL("http://localhost:5174/admin")
     await page.evaluate((key) => {
         const sesion = JSON.parse(localStorage.getItem(key))
         const partes = sesion.token.split(".")

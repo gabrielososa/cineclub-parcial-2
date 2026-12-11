@@ -27,8 +27,7 @@ export function leerSesion() {
     } catch {
         try {
             localStorage.removeItem(SESSION_KEY)
-        } catch {
-        }
+        } catch {}
         return null
     }
 }
@@ -36,7 +35,6 @@ export function leerSesion() {
 export function invalidarSesion() {
     try {
         localStorage.removeItem(SESSION_KEY)
-    } catch {
-    }
+    } catch {}
     window.dispatchEvent(new Event(SESSION_INVALID))
 }

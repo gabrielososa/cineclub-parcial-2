@@ -45,9 +45,9 @@ export default function Layout() {
                         <NavLink to="/" end>
                             Películas
                         </NavLink>
-                        <NavLink to="/clientes">Clientes</NavLink>
                         {usuario ? (
                             <>
+                                <NavLink to="/admin">Administración</NavLink>
                                 <span className="sesion-nombre">Hola, {usuario.name}</span>
                                 <NavLink to="/logout">Cerrar sesión</NavLink>
                             </>
@@ -69,7 +69,7 @@ export default function Layout() {
                 <span>
                     <strong>CINECLUB</strong> · Historias que nos encuentran.
                 </span>
-                <span>Aplicaciones Híbridas · Segundo parcial</span>
+                <span>Aplicaciones Híbridas · Examen final</span>
             </footer>
         </>
     )

@@ -24,8 +24,7 @@ export function SessionProvider({ children }) {
     function onLogout() {
         try {
             localStorage.removeItem(SESSION_KEY)
-        } catch {
-        }
+        } catch {}
         usarToken(null)
         setUsuario(null)
         setMensaje("")
@@ -34,8 +33,7 @@ export function SessionProvider({ children }) {
     function onLogin(sesion) {
         try {
             localStorage.setItem(SESSION_KEY, JSON.stringify(sesion))
-        } catch {
-        }
+        } catch {}
         usarToken(sesion.token)
         setUsuario(sesion)
         setMensaje("")

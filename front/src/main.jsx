@@ -6,7 +6,10 @@ import { SessionProvider } from "./context/session.context.jsx"
 import Layout from "./components/Layout.jsx"
 import ProtectedRoute from "./components/ProtectedRoute.jsx"
 import Catalogo from "./pages/Catalogo.jsx"
-import Clientes from "./pages/Clientes.jsx"
+import AdminLayout from "./components/admin/AdminLayout.jsx"
+import Inicio from "./pages/admin/Inicio.jsx"
+import GestionFichas from "./pages/admin/GestionFichas.jsx"
+import RedireccionFicha from "./components/RedireccionFicha.jsx"
 import Detalle from "./pages/Detalle.jsx"
 import Ficha from "./pages/Ficha.jsx"
 import Eliminar from "./pages/Eliminar.jsx"
@@ -28,14 +31,61 @@ const router = createBrowserRouter([
             {
                 element: <ProtectedRoute />,
                 children: [
-                    { path: "/peliculas/nueva", element: <Ficha tipo="peliculas" /> },
-                    { path: "/peliculas/:id/editar", element: <Ficha tipo="peliculas" /> },
-                    { path: "/peliculas/:id/eliminar", element: <Eliminar tipo="peliculas" /> },
-                    { path: "/clientes", element: <Clientes /> },
-                    { path: "/clientes/nuevo", element: <Ficha tipo="clientes" /> },
-                    { path: "/clientes/:id", element: <Detalle tipo="clientes" /> },
-                    { path: "/clientes/:id/editar", element: <Ficha tipo="clientes" /> },
-                    { path: "/clientes/:id/eliminar", element: <Eliminar tipo="clientes" /> },
+                    {
+                        path: "/admin",
+                        element: <AdminLayout />,
+                        children: [
+                            { index: true, element: <Inicio /> },
+                            { path: "peliculas", element: <GestionFichas tipo="peliculas" /> },
+                            { path: "peliculas/nueva", element: <Ficha tipo="peliculas" /> },
+                            {
+                                path: "peliculas/:id",
+                                element: <Detalle tipo="peliculas" administracion />,
+                            },
+                            { path: "peliculas/:id/editar", element: <Ficha tipo="peliculas" /> },
+                            {
+                                path: "peliculas/:id/eliminar",
+                                element: <Eliminar tipo="peliculas" />,
+                            },
+                            { path: "clientes", element: <GestionFichas tipo="clientes" /> },
+                            { path: "clientes/nuevo", element: <Ficha tipo="clientes" /> },
+                            {
+                                path: "clientes/:id",
+                                element: <Detalle tipo="clientes" administracion />,
+                            },
+                            { path: "clientes/:id/editar", element: <Ficha tipo="clientes" /> },
+                            {
+                                path: "clientes/:id/eliminar",
+                                element: <Eliminar tipo="clientes" />,
+                            },
+                        ],
+                    },
+                    {
+                        path: "/peliculas/nueva",
+                        element: <RedireccionFicha tipo="peliculas" accion="nueva" />,
+                    },
+                    {
+                        path: "/peliculas/:id/editar",
+                        element: <RedireccionFicha tipo="peliculas" accion="editar" />,
+                    },
+                    {
+                        path: "/peliculas/:id/eliminar",
+                        element: <RedireccionFicha tipo="peliculas" accion="eliminar" />,
+                    },
+                    { path: "/clientes", element: <RedireccionFicha tipo="clientes" /> },
+                    {
+                        path: "/clientes/nuevo",
+                        element: <RedireccionFicha tipo="clientes" accion="nuevo" />,
+                    },
+                    { path: "/clientes/:id", element: <RedireccionFicha tipo="clientes" /> },
+                    {
+                        path: "/clientes/:id/editar",
+                        element: <RedireccionFicha tipo="clientes" accion="editar" />,
+                    },
+                    {
+                        path: "/clientes/:id/eliminar",
+                        element: <RedireccionFicha tipo="clientes" accion="eliminar" />,
+                    },
                 ],
             },
             { path: "*", element: <NoEncontrada /> },

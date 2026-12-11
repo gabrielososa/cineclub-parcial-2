@@ -6,8 +6,9 @@ import { nombreGenero } from "../schemas/generos.js"
 import useRecurso from "../components/useRecurso.js"
 import { Aviso, Cargando, ErrorVisible } from "../components/Estado.jsx"
 import Imagen from "../components/Imagen.jsx"
+import { esPropietario } from "../services/fichas.service.js"
 
-export default function Detalle({ tipo }) {
+export default function Detalle({ tipo, administracion = false }) {
     const esPelicula = tipo === "peliculas"
     const { id } = useParams()
     const { usuario } = useSession()
@@ -15,9 +16,16 @@ export default function Detalle({ tipo }) {
         esPelicula ? getPelicula : getCliente,
         id,
     )
-    const volver = esPelicula ? "/" : "/clientes"
+    const volver = administracion ? `/admin/${tipo}` : "/"
     if (cargando) return <Cargando />
     if (error) return <ErrorVisible error={error} reintentar={reintentar} />
+    const propia = esPropietario(datos, usuario)
+    if (administracion && !propia)
+        return (
+            <ErrorVisible
+                error={{ status: 403, message: "Esta ficha no pertenece a tu cuenta." }}
+            />
+        )
     return (
         <>
             <Link className="volver" to={volver}>
@@ -58,12 +66,12 @@ export default function Detalle({ tipo }) {
                             </a>
                         </>
                     )}
-                    {usuario && (
+                    {propia && (
                         <div className="gestion">
-                            <Link to={`/${tipo}/${id}/editar`}>
+                            <Link to={`/admin/${tipo}/${id}/editar`}>
                                 Editar {esPelicula ? "película" : "cliente"}
                             </Link>
-                            <Link className="peligro-texto" to={`/${tipo}/${id}/eliminar`}>
+                            <Link className="peligro-texto" to={`/admin/${tipo}/${id}/eliminar`}>
                                 Eliminar {esPelicula ? "película" : "cliente"}
                             </Link>
                         </div>

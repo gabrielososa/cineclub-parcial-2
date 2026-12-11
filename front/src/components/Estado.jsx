@@ -18,6 +18,7 @@ export function ErrorVisible({ error, reintentar }) {
                 </button>
             )}
             {error.status === 404 && <Link to="/">Volver al catálogo</Link>}
+            {error.status === 403 && <Link to="/admin">Volver a mi administración</Link>}
         </div>
     )
 }
